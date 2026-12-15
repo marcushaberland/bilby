@@ -1106,6 +1106,44 @@ class TestGWSignalGenerator(unittest.TestCase):
             generate.assert_not_called()
         assert len(wf["plus"]) == len(wfg.frequency_array)
 
+    def test_extra_source_parameters_are_passed_to_gwsignal(self):
+        from astropy import units as u
+
+        wfg = self.get_wfgen(
+            spinning=False,
+            waveform_arguments=dict(
+                waveform_approximant="IMRPhenomD", TidalOctupolarLambda2=300.0
+            ),
+            extra_source_parameters=dict(
+                lambda_3_1="TidalOctupolarLambda1",
+                TidalHexadecapolarLambda1="TidalHexadecapolarLambda1",
+            ),
+        )
+        gwsignal_dict = wfg._from_bilby_parameters(
+            mass_1=10.0,
+            mass_2=10.0,
+            theta_jn=1.0,
+            luminosity_distance=1.0,
+            phase=0.0,
+            lambda_3_1=500.0,
+        )
+        # sampled under its bilby name, passed under its gwsignal name, with units
+        assert (
+            gwsignal_dict["TidalOctupolarLambda1"] == 500.0 * u.dimensionless_unscaled
+        )
+        assert "lambda_3_1" not in gwsignal_dict
+        # neither sampled nor fixed: not passed
+        assert "TidalHexadecapolarLambda1" not in gwsignal_dict
+        # fixed through the waveform arguments: units added
+        assert (
+            gwsignal_dict["TidalOctupolarLambda2"] == 300.0 * u.dimensionless_unscaled
+        )
+        # kept in the meta data, so the generator can be rebuilt from a result
+        assert self.get_wfgen(**wfg.meta_data).extra_source_parameters == dict(
+            lambda_3_1="TidalOctupolarLambda1",
+            TidalHexadecapolarLambda1="TidalHexadecapolarLambda1",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
